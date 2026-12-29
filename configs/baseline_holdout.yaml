@@ -1,0 +1,3 @@
+# baseline with the held-out sets of holdout_sets.yaml, for the zero-shot test.
+base: [baseline.yaml, holdout_sets.yaml]
+out_dir: runs/baseline_holdout

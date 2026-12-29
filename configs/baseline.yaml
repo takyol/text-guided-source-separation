@@ -1,0 +1,39 @@
+# Baseline: the 13 fixed label phrases, text conditioning only.
+out_dir: runs/baseline
+device: cuda
+seed: 0
+num_workers: 6
+
+data:              # leave a path empty if you don't have that dataset
+  slakh: /data/slakh2100
+  moisesdb:
+  musdb:
+weights:           # share of each dataset in a batch (about half real once real data is there)
+  slakh: 1.0
+  moisesdb: 0.5
+  musdb: 0.5
+remix_prob: 0.5    # real datasets only
+segment:           # seconds; empty means the model's segment (7.8)
+holdout: []        # held-out sets; see holdout_sets.yaml
+captions: captions.json  # from scripts/make_captions.py; every run needs it (validation uses the names)
+specific: false    # also train on specific instruments with their descriptions
+specific_prob: 0.5 # chance of a specific target when both levels are possible
+val_items: 400
+
+model:
+  pretrained: htdemucs
+  source: other    # pretrained source the output layers start from
+  film_hidden_dim: 256
+  film_decoder: true
+
+train:
+  steps: 200000
+  batch_size: 4
+  accum: 4
+  lr: 5.0e-5
+  film_lr: 5.0e-4
+  warmup: 2000
+  audio_prob: 0.0
+  amp: true
+  val_every: 2000
+  save_every: 2000

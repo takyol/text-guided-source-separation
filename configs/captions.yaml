@@ -1,0 +1,4 @@
+# Specific instruments as targets too, queried with their metadata descriptions.
+base: baseline.yaml
+out_dir: runs/captions
+specific: true

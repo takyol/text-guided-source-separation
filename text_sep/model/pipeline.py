@@ -1,19 +1,23 @@
-"""Wires together the text encoder, query normalizer, and FiLMHTDemucs"""
+"""Wires together the text encoder and FiLMHTDemucs."""
 from __future__ import annotations
 import torch
 from torch import nn
+from demucs.apply import apply_model
+from demucs.audio import convert_audio_channels
 from ..text.base import TextEncoder
 from .conditioned_htdemucs import FiLMHTDemucs
 
 
 class _ConditionedWrapper(nn.Module):
-    """Text_emb baked into the model's forward call
+    """FiLMHTDemucs with text_emb baked into forward(), so demucs.apply_model
+    (which calls model(mix) with no other arguments) can run it in chunks.
     """
 
     def __init__(self, model: FiLMHTDemucs, text_emb: torch.Tensor):
         super().__init__()
         self.model = model
-        self.text_emb = text_emb
+        # buffer, not plain attribute, so apply_model's .to(device) moves it too
+        self.register_buffer("text_emb", text_emb, persistent=False)
         self.sources = model.sources
         self.samplerate = model.samplerate
         self.segment = model.segment
@@ -29,45 +33,57 @@ class SeparationPipeline:
     Args:
         model: FiLMHTDemucs instance (put in eval mode before passing in).
         text_encoder: any TextEncoder such as CLAPTextEncoder.
-        query_normalizer: optional; if given, runs before text_encoder.encode().
         device: torch device string.
         overlap: overlap fraction for chunked inference (0 to 1).
+        shifts: random time shifts averaged by demucs (0 makes output
+            repeatable).
     """
 
     def __init__(
         self,
         model: FiLMHTDemucs,
         text_encoder: TextEncoder,
-        query_normalizer=None,
         device: str = "cpu",
         overlap: float = 0.25,
+        shifts: int = 1,
     ):
         self.model = model.to(device)
         self.text_encoder = text_encoder
-        self.query_normalizer = query_normalizer
         self.device = device
         self.overlap = overlap
+        self.shifts = shifts
 
     @torch.no_grad()
-    def separate(self, waveform: torch.Tensor, query: str) -> torch.Tensor:
-        """Separate one source from a waveform given a text query.
+    def separate(
+        self,
+        waveform: torch.Tensor,
+        query: str,
+        remove: bool = False,
+    ) -> torch.Tensor:
+        """Extract or remove one sound from a waveform given a text query.
 
         Args:
-            waveform: (channels, samples) tensor at model.samplerate.
-            query: plain-English description of the sound to extract.
+            waveform: (channels, samples) tensor at model.samplerate. Any channel
+                count; it is converted to the model's and back.
+            query: description of the sound, best a label phrase.
+            remove: True returns the mixture minus the sound, False the sound.
 
         Returns:
-            Separated waveform as (channels, samples).
+            Waveform as (channels, samples), same channel count as the input
+            when the input is mono or matches the model.
         """
-        if self.query_normalizer is not None:
-            query = self.query_normalizer.normalize(query)
-
         z = self.text_encoder.encode([query]).to(self.device)  # (1, embed_dim)
 
-        mix = waveform.unsqueeze(0).to(self.device)  # (1, C, T)
+        in_channels = waveform.shape[0]
+        mix = convert_audio_channels(waveform, self.model.audio_channels)
+        mix = mix.unsqueeze(0).to(self.device)  # (1, C, T)
 
-        from demucs.apply import apply_model
         wrapper = _ConditionedWrapper(self.model, z)
-        out = apply_model(wrapper, mix, overlap=self.overlap)  # (1, S, C, T)
+        est = apply_model(wrapper, mix, overlap=self.overlap, shifts=self.shifts)[0, 0]  # (C, T)
 
-        return out[0, 0].cpu()  # (C, T)
+        # CLAP can't express "everything but X", so removal is mixture minus X.
+        out = mix[0] - est if remove else est
+
+        if in_channels == 1 and out.shape[0] > 1:
+            out = out.mean(dim=0, keepdim=True)
+        return out.cpu()

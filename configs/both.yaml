@@ -1,0 +1,4 @@
+base: captions.yaml
+out_dir: runs/both
+train:
+  audio_prob: 0.5

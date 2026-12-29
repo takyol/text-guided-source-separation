@@ -1,0 +1,5 @@
+# Half the items are conditioned on the CLAP audio embedding of the target.
+base: baseline.yaml
+out_dir: runs/audio
+train:
+  audio_prob: 0.5
