@@ -39,7 +39,7 @@ pip install -e .
 # the CLAP checkpoint (~1 GB) downloads automatically on first use
 ```
 
-The planner and `scripts/make_captions.py` need Anthropic API access (`ANTHROPIC_API_KEY`). Replay, training and evaluation don't.
+The planner and `scripts/make_captions.py` need Claude (`ANTHROPIC_API_KEY`) or Gemini (`GEMINI_API_KEY`). They use Claude by default; pass `--model gemini-4-carbon` (or another Gemini model) to use Gemini. Replay, training and evaluation need neither.
 
 ## Editing
 

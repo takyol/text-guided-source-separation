@@ -2,6 +2,7 @@
 from __future__ import annotations
 import json
 from .inventory import Inventory
+from ..llm import ask, make_client
 from .plan import LIMITS, OP_PARAMS, Plan
 
 MODEL = "claude-opus-5-5"
@@ -73,26 +74,10 @@ class Planner:
     @property
     def client(self):
         if self._client is None:
-            import anthropic
-            self._client = anthropic.Anthropic()
+            self._client = make_client(self.model)
         return self._client
 
     def plan(self, request: str, history: list[tuple[str, Plan]], inventory: Inventory | None = None) -> Plan | None:
         """A plan for the request, or None if none came back."""
-        try:
-            response = self.client.beta.messages.parse(
-                model=self.model,
-                max_tokens=16000,
-                betas=["server-side-fallback-2026-07-01"],
-                fallbacks="default",
-                output_config={"effort": "medium"},
-                system=system_prompt(),
-                messages=[{"role": "user", "content": user_message(request, history, inventory)}],
-                output_format=Plan,
-            )
-        except Exception as e:  # API errors, and replies the SDK can't parse
-            print(f"warning: planner call failed: {e}")
-            return None
-        if response.stop_reason == "refusal" or response.parsed_output is None:
-            return None
-        return response.parsed_output
+        return ask(self.client, self.model, system_prompt(),
+                   user_message(request, history, inventory), Plan)
