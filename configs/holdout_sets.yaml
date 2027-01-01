@@ -1,15 +1,16 @@
 # Held-out sets for the zero-shot test, used by the *_holdout configs.
 # A set's families and groups are never targets; its words never appear in a
-# training query. Add the MoisesDB keys after running
+# training query. MoisesDB keys are "moisesdb:<stem>/<track type>", as listed by
 #   python scripts/eval_inventory.py --dataset moisesdb --root ... --list-types
-# (until then, training stops if a trained group shares a name with a held-out one).
 holdout:
   - name: brass
     families: [brass]
     words: [brass, trumpet, trombone, french horn, tuba]  # not "horn": English Horn is a trained woodwind
   - name: flute
-    groups: ["slakh:Flute", "slakh:Piccolo", "slakh:Pan Flute", "slakh:Recorder"]
+    groups: ["slakh:Flute", "slakh:Piccolo", "slakh:Pan Flute", "slakh:Recorder",
+             "moisesdb:wind/flutes_(piccolo,_bamboo_flute,_panpipes,_flutes_etc)"]
     words: [flute, piccolo, recorder, panpipe, pan flute]
   - name: electric piano
-    groups: ["slakh:Electric Piano 1", "slakh:Electric Piano 2"]
+    groups: ["slakh:Electric Piano 1", "slakh:Electric Piano 2",
+             "moisesdb:piano/electric_piano_(rhodes,_wurlitzer,_piano_sound_alike)"]
     words: [electric piano, rhodes, wurlitzer]
