@@ -13,6 +13,7 @@ dependencies = [
     # install the CUDA 12.8 build first (see README)
     "torch>=2.7.0",
     "torchaudio>=2.7.0",
+    "torchvision>=0.22.0",  # laion_clap imports it but does not list it
     "demucs==4.0.1",
     "einops>=0.7.0",
     "julius>=0.2.3",
