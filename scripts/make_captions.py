@@ -26,16 +26,17 @@ BATCH = 25
 
 GROUP_SYSTEM = """You write text queries for an audio separation model. Each query must describe a sound truthfully.
 
-You get instrument groups from music datasets as JSON: a key, the family it belongs to, and the metadata the dataset has for it (instrument class, program or track name, plugin or patch names). For each group return:
+You get instrument groups from music datasets as JSON: a key (which includes the dataset's instrument or track name) and the metadata the dataset has for it (instrument class, program or track name, plugin or patch names). For each group return:
 - name: one short canonical phrase for the sound, for example "distorted electric guitar".
 - descriptions: about 10 short phrases for the same sound.
 
 Rules:
-- Every phrase must be true of every recording in the group. Use only what the metadata says, and true synonyms (other common names for the instrument).
-- Do not add moods, playing styles or sound qualities the metadata does not support. "Distorted" is fine for a distortion guitar; "warm", "aggressive" or "soft" are not, unless the metadata says so.
-- Make phrases specific enough to tell the group apart from other members of its family ("distorted electric guitar", not just "electric guitar").
+- The name must contain the instrument named in the key or metadata (harmonica, harpsichord, shakuhachi, slap bass), never a different instrument. A harmonica is not an organ; a shakuhachi is not a concert flute; a soprano sax is not an alto sax.
+- Every phrase must be true of every recording in the group. Use only what the metadata says, and true synonyms (other common names for the same instrument).
+- Do not add genres, eras, settings, moods, playing styles or sound qualities the metadata does not support: no "rock", "vintage", "orchestral", "concert", "warm" or "soft" unless the metadata says so. "Distorted" is fine for a distortion guitar.
+- Make phrases specific enough to tell the group apart from similar instruments ("distorted electric guitar", not just "electric guitar").
 - Use plugin or patch names only when their meaning is clear.
-- Give groups that are the same sound the same name.
+- Give two groups the same name only when they are the same instrument (for example two patches of one piano). Different instruments get different names.
 - 2 to 6 words, lowercase, no punctuation at the end, no negations.
 Return one entry per group, with its key exactly as given."""
 
@@ -72,11 +73,11 @@ def clean_texts(texts: list[str]) -> list[str]:
 
 
 def group_requests(songs) -> list[dict]:
-    """One request per group key: its family and all metadata seen for it."""
+    """One request per group key, with all metadata seen for it."""
     reqs: dict[str, dict] = {}
     for song in songs:
         for key, paths in song.groups().items():
-            r = reqs.setdefault(key, {"key": key, "family": song.family(key), "details": set()})
+            r = reqs.setdefault(key, {"key": key, "details": set()})
             r["details"].update(song.details.get(p, "") for p in paths)
     return [{**r, "details": sorted(d for d in r["details"] if d)} for _, r in sorted(reqs.items())]
 
